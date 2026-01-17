@@ -1,0 +1,190 @@
+================================================================================
+ERA5 ENHANCED MOISTURE INCREMENTS VALIDATION PIPELINE
+================================================================================
+
+Files:
+  Enhanced Increments: ../../enhanced_increments_outputs/processed_increments.nc
+  Output:             enhanced_validation_outputs/
+
+⚠️  NOTE: This validates ENHANCED/CLEANED increments
+   The data has been processed through:
+   - Spatial aggregation (box averaging)
+   - Temporal smoothing
+   - Dry region masking
+   - Layer averaging
+================================================================================
+
+================================================================================
+PART A: DATA LOADING AND VALIDATION
+================================================================================
+
+[1] File & Variable Validation
+--------------------------------------------------------------------------------
+✅ Enhanced increments file exists
+✅ File opened successfully
+✅ Variable 'dq' found
+
+   Enhanced increments dimensions: {'valid_time': 2192, 'pressure_level': 3, 'latitude': 81, 'longitude': 101}
+
+   Data shape: (2192, 3, 81, 101)
+   Time steps: 2192
+   Pressure levels: 3
+   Spatial grid: 81 × 101
+   NaN fraction: 0.2217
+
+================================================================================
+PART B: ENHANCED INCREMENTS STATISTICS
+================================================================================
+
+   Statistics of Enhanced Δq:
+     Mean (mu_Δq):     -1.923815e-05 kg/kg
+     Std (sigma_Δq):   2.914898e-04 kg/kg
+     Min (Δq_min):     -5.825911e-03 kg/kg
+     Max (Δq_max):     4.860595e-03 kg/kg
+✅ Δq magnitude within expected range (1.00e-06 - 1.00e-03 kg/kg)
+
+================================================================================
+PART C: PHASE 2 - PROVE IT IS NOT NOISE (ENHANCED DATA)
+================================================================================
+
+[C1] Spatial Recurrence Analysis
+--------------------------------------------------------------------------------
+   FIX: Computing threshold INDIVIDUALLY for each surrogate
+   (Previous bug: fixed threshold caused Real R_max = Surrogate mean)
+
+   Computing recurrence for REAL enhanced data...
+     850 hPa: threshold = 7.502122e-04 kg/kg, R_max = 0.2719
+     700 hPa: threshold = 5.396507e-04 kg/kg, R_max = 0.1911
+     500 hPa: threshold = 3.399732e-04 kg/kg, R_max = 0.0922
+
+   Generating 300 shuffled-time surrogates...
+   ⚠️  CRITICAL FIX: Computing threshold separately for EACH surrogate
+   Note: Shuffling time breaks temporal coherence but preserves spatial patterns
+     Progress: 50/300...
+     Progress: 100/300...
+     Progress: 150/300...
+     Progress: 200/300...
+     Progress: 250/300...
+     Progress: 300/300...
+   ✅ Generated 300 surrogates
+
+   Spatial Recurrence Test Results:
+     850 hPa:
+       Real R_max:           0.2719
+       Surrogate mean:      0.2719 ± 0.0000
+       Z-score:              -1.00
+       P-value (empirical):  1.0000
+       ❌ No significant geographic recurrence
+     700 hPa:
+       Real R_max:           0.1911
+       Surrogate mean:      0.1911 ± 0.0000
+       Z-score:              1.00
+       P-value (empirical):  1.0000
+       ❌ No significant geographic recurrence
+     500 hPa:
+       Real R_max:           0.0922
+       Surrogate mean:      0.0922 ± 0.0000
+       Z-score:              0.00
+       P-value (empirical):  1.0000
+       ❌ No significant geographic recurrence
+
+   ✅ Plot saved: enhanced_validation_outputs/spatial_recurrence.png
+
+[C2] Connected-Component Geometry Analysis
+--------------------------------------------------------------------------------
+   FIX: Using spatially-correlated surrogates (preserve power spectrum)
+   FIX: Computing threshold separately for each surrogate
+
+   Analyzing REAL enhanced data geometry...
+
+   Generating 300 spatially-correlated surrogates...
+   ⚠️  CRITICAL FIX: Preserving spatial autocorrelation via power spectrum
+   ⚠️  CRITICAL FIX: Computing threshold separately for EACH surrogate
+     Progress: 50/300...
+     Progress: 100/300...
+     Progress: 150/300...
+     Progress: 200/300...
+     Progress: 250/300...
+     Progress: 300/300...
+   ✅ Generated 300 spatially-correlated surrogates
+
+   Connected-Component Geometry Test Results:
+     850 hPa:
+       Real mean elongation:    2.25
+       Surrogate mean elongation: 2.10 ± 0.85
+       Real mean cluster size:  24.6
+       Surrogate mean size:     16.7 ± 14.7
+       Z-score:                 0.18
+       P-value (empirical):     0.3183
+       ❌ No significant filamentary structure
+     700 hPa:
+       Real mean elongation:    2.03
+       Surrogate mean elongation: 2.05 ± 0.81
+       Real mean cluster size:  26.3
+       Surrogate mean size:     17.0 ± 16.1
+       Z-score:                 -0.03
+       P-value (empirical):     0.4014
+       ❌ No significant filamentary structure
+     500 hPa:
+       Real mean elongation:    1.89
+       Surrogate mean elongation: 2.01 ± 0.76
+       Real mean cluster size:  22.4
+       Surrogate mean size:     15.0 ± 11.8
+       Z-score:                 -0.16
+       P-value (empirical):     0.4680
+       ❌ No significant filamentary structure
+
+   ✅ Plot saved: enhanced_validation_outputs/component_geometry.png
+
+[C3] Vertical Coupling Analysis (PRIMARY SIGNAL)
+--------------------------------------------------------------------------------
+     850-700 hPa: rho = 0.2389, p-value = 0.0000
+       ✅ Statistically significant vertical coupling
+     700-500 hPa: rho = 0.0372, p-value = 0.0000
+       ✅ Statistically significant vertical coupling
+
+[C4] Temporal Persistence Analysis (Eulerian)
+--------------------------------------------------------------------------------
+     850 hPa, lag-1: C(1) = 0.7621, p-value = 0.0000
+       ✅ Significant temporal persistence
+     700 hPa, lag-1: C(1) = 0.7170, p-value = 0.0000
+       ✅ Significant temporal persistence
+     500 hPa, lag-1: C(1) = 0.6931, p-value = 0.0000
+       ✅ Significant temporal persistence
+
+[C5] Comprehensive Noise Falsification Suite
+--------------------------------------------------------------------------------
+   Summary of all tests with empirical p-values:
+   Test                           P-value         Significant    
+   ------------------------------------------------------------
+   spatial_recurrence                    1.0000  ❌ NO           
+   geometry                              0.3183  ❌ NO           
+   vertical_coupling                     0.0000  ✅ YES          
+   temporal_persistence                  0.0000  ✅ YES          
+
+================================================================================
+FINAL DECISION RULE
+================================================================================
+
+   Number of tests: 4
+   Tests with p < 0.05: 2
+   Evidence Score: 0.50 (2/4)
+
+   Decision: Evidence_Score (0.50) < 0.75
+   → ❌ NO STATISTICALLY DISTINGUISHABLE STRUCTURE
+
+================================================================================
+❌ FINAL VERDICT: ❌ NO STATISTICALLY DISTINGUISHABLE STRUCTURE
+================================================================================
+
+PHYSICAL INTERPRETATION:
+--------------------------------------------------------------------------------
+Vertical coupling without spatial recurrence implies
+data assimilation column-adjustment noise rather than
+coherent mesoscale moisture structures.
+
+================================================================================
+VALIDATION COMPLETE
+================================================================================
+
+All outputs saved to: enhanced_validation_outputs/

@@ -1,0 +1,201 @@
+================================================================================
+ERA5 TRUE MOISTURE INCREMENTS VALIDATION PIPELINE
+================================================================================
+
+Files:
+  Analysis:  era5_q_analysis_wus.nc
+  Background: era5_q_background_wus.nc (TRUE DA background, NOT ensemble mean)
+  Output:    true_increments_outputs/
+
+⚠️  CRITICAL: This uses TRUE DA background field
+   Δq = analysis - background_forecast
+   NOT analysis - ensemble_mean (which suppresses structure)
+================================================================================
+
+================================================================================
+PART A: SANITY CHECKS (HARD GATE)
+================================================================================
+
+[1] File & Variable Validation
+--------------------------------------------------------------------------------
+✅ Both files exist
+✅ Both files opened successfully
+✅ Variable 'q' found in both files
+
+   Analysis dimensions:  ('valid_time', 'pressure_level', 'latitude', 'longitude')
+   Background dimensions: ('valid_time', 'pressure_level', 'latitude', 'longitude')
+   Analysis coordinates: ['number', 'valid_time', 'pressure_level', 'latitude', 'longitude', 'expver']
+   Background coordinates: ['valid_time', 'pressure_level', 'latitude', 'longitude', 'expver']
+
+[2] Coordinate Synchronization
+--------------------------------------------------------------------------------
+✅ Pressure levels identical: [500. 700. 850.] hPa
+✅ Time stamps identical: 2192 timesteps
+   Range: 2019-01-01T00:00:00.000000000 to 2021-12-31T12:00:00.000000000
+✅ Geographic bounds identical:
+   Latitude:  30.0 to 50.0°N
+   Longitude: -125.0 to -100.0°E
+⚠️  Spatial resolution mismatch detected!
+   Analysis grid:  81 × 101
+   Background grid: 41 × 51
+   Regridding background to analysis grid...
+✅ Background regridded to analysis grid: 81 × 101
+
+[3] Physical Plausibility
+--------------------------------------------------------------------------------
+
+   Analysis (q):
+     Mean:  0.002550 kg/kg
+     Std:   0.002265 kg/kg
+     Min:   0.000000 kg/kg
+     Max:   0.019896 kg/kg
+
+   Background (q):
+     Mean:  0.002566 kg/kg
+     Std:   0.002265 kg/kg
+     Min:   0.000000 kg/kg
+     Max:   0.020023 kg/kg
+✅ Mean values within expected range (0.000 - 0.020 kg/kg)
+✅ Units are kg/kg
+
+[4] Forecast-Analysis Relationship
+--------------------------------------------------------------------------------
+
+   Mean absolute difference:  0.000270 kg/kg
+   Mean difference:           -0.000016 kg/kg
+   Percent difference:         10.60%
+✅ Differences are small but non-zero (10.60%)
+
+================================================================================
+✅ PART A: ALL SANITY CHECKS PASSED
+================================================================================
+
+================================================================================
+PART B: COMPUTE TRUE MOISTURE INCREMENTS
+================================================================================
+
+   Δq = analysis - background (TRUE DA increment)
+
+   Statistics of Δq:
+     Mean:  -1.611049e-05 kg/kg
+     Std:   4.714541e-04 kg/kg
+     Min:   -1.015340e-02 kg/kg
+     Max:   1.135390e-02 kg/kg
+✅ Δq magnitude within expected range (1.00e-06 - 1.00e-03 kg/kg)
+
+✅ True moisture increments saved to: true_increments_outputs/true_moisture_increments.nc
+
+   Data shape: (2192, 3, 81, 101)
+   (time, pressure_level, latitude, longitude)
+
+================================================================================
+PART C: PHASE 2 - PROVE IT IS NOT NOISE
+================================================================================
+Using physically appropriate diagnostics (NOT grid-point autocorrelation)
+
+[1] Spatial Recurrence Analysis
+--------------------------------------------------------------------------------
+   Computing frequency maps of |Δq| exceeding high percentiles...
+   Testing against shuffled-time surrogate fields...
+   Generating shuffled-time surrogate (null hypothesis)...
+   ✅ Plot saved: true_increments_outputs/spatial_recurrence.png
+
+   Spatial Recurrence Test (Real vs Shuffled):
+     850 hPa, 95th percentile:
+       Real max recurrence:    0.2500
+       Shuffled max recurrence: 0.2500
+       Real mean recurrence:   0.0500
+       Shuffled mean recurrence: 0.0500
+       ❌ No significant geographic recurrence
+     700 hPa, 95th percentile:
+       Real max recurrence:    0.2130
+       Shuffled max recurrence: 0.2130
+       Real mean recurrence:   0.0500
+       Shuffled mean recurrence: 0.0500
+       ❌ No significant geographic recurrence
+     500 hPa, 95th percentile:
+       Real max recurrence:    0.1451
+       Shuffled max recurrence: 0.1451
+       Real mean recurrence:   0.0500
+       Shuffled mean recurrence: 0.0500
+       ❌ No significant geographic recurrence
+
+[2] Connected-Component Geometry Analysis
+--------------------------------------------------------------------------------
+   Identifying connected regions and computing geometry...
+   Physics → filaments, Noise → blobs
+
+   Connected-Component Geometry Comparison:
+     850 hPa:
+       Real mean elongation:    2.28
+       Noise mean elongation:   2.58
+       Real components:         92
+       Noise components:       15
+       ❌ No significant filamentary structure
+     700 hPa:
+       Real mean elongation:    2.31
+       Noise mean elongation:   2.74
+       Real components:         98
+       Noise components:       9
+       ❌ No significant filamentary structure
+     500 hPa:
+       Real mean elongation:    2.35
+       Noise mean elongation:   2.99
+       Real components:         72
+       Noise components:       7
+       ❌ No significant filamentary structure
+   ✅ Plot saved: true_increments_outputs/component_geometry.png
+
+[3] Vertical Coupling Analysis (Primary Signal)
+--------------------------------------------------------------------------------
+   Computing vertical correlations and mapping persistent coupling...
+
+   Vertical Correlations:
+     850-700 hPa: 0.1269 ± 0.1270
+     700-500 hPa: 0.0041 ± 0.0701
+     850-500 hPa: 0.0010 ± 0.0604
+     ✅ 850-700 hPa layers are statistically coupled
+   ✅ Plot saved: true_increments_outputs/vertical_coupling_map.png
+
+[4] Flow-Relative Persistence Analysis
+--------------------------------------------------------------------------------
+   Computing pattern similarity after flow-relative shifting...
+   (This requires wind data - using simplified approach)
+
+   Pattern Correlation (Eulerian frame):
+     Lag 1 (12h): 0.1324
+     Lag 2 (24h): 0.1684
+     Lag 3 (36h): 0.0556
+     Lag 4 (48h): 0.1206
+     Lag 5 (60h): 0.0440
+     ✅ Some pattern persistence detected
+
+[5] Comprehensive Noise Falsification Suite
+--------------------------------------------------------------------------------
+   Generating surrogate datasets and comparing diagnostics...
+
+   Noise Falsification Comparison Table:
+   Diagnostic                     Real Δq              White Noise          Phase-Rand           Time-Shuffled       
+   ------------------------------------------------------------------------------------------
+   Max recurrence (95th)                      0.2500             0.2500                N/A                N/A
+   Vertical corr (850-700)                    0.1269             0.0001                N/A N/A                 
+   Mean elongation (850 hPa)                    2.28               2.58                N/A N/A                 
+
+================================================================================
+FINAL VERDICT
+================================================================================
+❌ Spatial recurrence: No significant geographic hotspots
+❌ Connected-component geometry: No significant filamentary structure
+✅ Vertical coupling: Pressure levels are coupled
+✅ Flow-relative persistence: Pattern persistence detected
+
+   Evidence score: 2/4 tests passed
+
+================================================================================
+❌ FINAL VERDICT: No statistically distinguishable structure detected under physically appropriate diagnostics.
+================================================================================
+
+⚠️  WARNING: Phase 2 validation FAILED.
+   Moisture increments do not show clear structure under physically appropriate diagnostics.
+   Do NOT proceed to machine learning or clustering.
+   Investigate data sources and processing steps.

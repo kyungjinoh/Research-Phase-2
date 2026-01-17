@@ -1,0 +1,232 @@
+================================================================================
+ERA5 TRUE MOISTURE INCREMENTS VALIDATION PIPELINE - SCALE-AWARE VERSION
+================================================================================
+
+Files:
+  Analysis:  ../data/era5_q_analysis_wus.nc
+  Background: ../data/era5_q_background_wus.nc (TRUE DA background, NOT ensemble mean)
+  Output:    trial_3_outputs/
+
+Filter scales (a-priori): [50.0, 100.0, 150.0] km
+
+⚠️  CRITICAL: This uses TRUE DA background field
+   Δq = analysis - background_forecast
+   NOT analysis - ensemble_mean (which suppresses structure)
+================================================================================
+
+================================================================================
+PART A: SANITY CHECKS (HARD GATE)
+================================================================================
+
+[1] File & Variable Validation
+--------------------------------------------------------------------------------
+✅ Both files exist
+✅ Both files opened successfully
+✅ Variable 'q' found in both files
+
+   Analysis dimensions:  {'valid_time': 2192, 'pressure_level': 3, 'latitude': 81, 'longitude': 101}
+   Background dimensions: {'valid_time': 2192, 'pressure_level': 3, 'latitude': 41, 'longitude': 51}
+
+[2] Coordinate Synchronization
+--------------------------------------------------------------------------------
+✅ Pressure levels identical: [np.float64(500.0), np.float64(700.0), np.float64(850.0)] hPa
+✅ Time stamps identical: 2192 timesteps
+   Range: 2019-01-01T00:00:00.000000000 to 2021-12-31T12:00:00.000000000
+⚠️  Grid sizes differ - regridding...
+
+[3] Physical Plausibility
+--------------------------------------------------------------------------------
+
+   Analysis (q_a):
+     Mean (mu_q):   0.002550 kg/kg
+     Std (sigma_q): 0.002265 kg/kg
+     Min (q_min):   0.000000 kg/kg
+     Max (q_max):   0.019896 kg/kg
+
+   Background (q_b):
+     Mean (mu_q):   0.002566 kg/kg
+     Std (sigma_q): 0.002265 kg/kg
+     Min (q_min):   0.000000 kg/kg
+     Max (q_max):   0.020023 kg/kg
+✅ Mean values within expected range (0.0001 - 0.020 kg/kg)
+
+[4] Forecast-Analysis Relationship
+--------------------------------------------------------------------------------
+
+   Mean absolute difference (MAD):  0.000270 kg/kg
+   Mean signed difference (Bias):   -0.000016 kg/kg
+   Percent difference:              10.53%
+✅ Differences are small but non-zero
+
+================================================================================
+✅ PART A: ALL SANITY CHECKS PASSED
+================================================================================
+
+================================================================================
+PART B: COMPUTE TRUE MOISTURE INCREMENTS
+================================================================================
+
+   Computing: Δq(t,p,y,x) = q_a(t,p,y,x) - q_b(t,p,y,x)
+
+   Statistics of Δq:
+     Mean (mu_Δq):     -1.611049e-05 kg/kg
+     Std (sigma_Δq):   4.714541e-04 kg/kg
+     Min (Δq_min):     -1.015340e-02 kg/kg
+     Max (Δq_max):     1.135390e-02 kg/kg
+✅ Δq magnitude within expected range (1.00e-06 - 1.00e-03 kg/kg)
+
+✅ True moisture increments saved to: trial_3_outputs/true_moisture_increments.nc
+
+================================================================================
+DRY MASK: PHYSICAL VALIDITY THRESHOLD
+================================================================================
+
+   Applying dry mask: q_background < 0.001 kg/kg
+   ⚠️  CRITICAL: Mask applies only to validity, not magnitude
+   ⚠️  CRITICAL: Same mask applied to real data and ALL surrogates
+   ⚠️  CRITICAL: Masked values set to NaN (no filling or interpolation)
+
+   Dry mask statistics (q_background < 0.001 kg/kg):
+     850 hPa: 4.0% masked (713,687 / 17,932,752 points)
+     700 hPa: 17.1% masked (3,066,250 / 17,932,752 points)
+     500 hPa: 65.8% masked (11,792,650 / 17,932,752 points)
+
+   Validation check:
+     Unmasked values mean: -2.495050e-05 → -2.495050e-05 kg/kg
+     Unmasked values std:  5.512320e-04 → 5.512320e-04 kg/kg
+     ✅ Validation passed: Statistics of unmasked values unchanged
+
+   ✅ Dry mask applied to increments
+   ⚠️  CRITICAL: This mask will be applied identically to all surrogates
+
+================================================================================
+PART C: PHASE 2 - PROVE IT IS NOT NOISE
+================================================================================
+
+[C0] Native Resolution Tests
+--------------------------------------------------------------------------------
+
+   Running Phase 2 tests: native resolution
+--------------------------------------------------------------------------------
+
+   [C1] Spatial Recurrence Analysis (native resolution)
+     Progress: 50/300...
+     Progress: 100/300...
+     Progress: 150/300...
+     Progress: 200/300...
+     Progress: 250/300...
+     Progress: 300/300...
+
+   [C2] Connected-Component Geometry (native resolution)
+     Progress: 50/300...
+     Progress: 100/300...
+     Progress: 150/300...
+     Progress: 200/300...
+     Progress: 250/300...
+     Progress: 300/300...
+
+   [C3] Vertical Coupling Analysis (native resolution)
+
+   [C4] Temporal Persistence Analysis (native resolution)
+
+================================================================================
+[C0] SCALE-CONDITIONAL SMOOTHING (HYPOTHESIS DEFINITION)
+================================================================================
+
+   ⚠️  CRITICAL: Smoothing defines the hypothesis
+   Testing structure at scales ≥ L for each filter scale
+   Filter type: spectral low-pass
+   Mathematical form: Spectral filtering (2D FFT, zero high wavenumbers)
+   Filter scales (a-priori): [50.0, 100.0, 150.0] km
+
+--------------------------------------------------------------------------------
+Processing filter scale: L = 50 km
+--------------------------------------------------------------------------------
+
+   Applying spectral low-pass filter (L = 50 km)...
+       Progress: 500/2192 timesteps...
+       Progress: 1000/2192 timesteps...
+       Progress: 1500/2192 timesteps...
+       Progress: 2000/2192 timesteps...
+   ✅ Filtering complete
+   ⚠️  CRITICAL: Same filter will be applied to ALL surrogates
+   ✅ Dry mask applied to filtered data
+
+   SANITY CHECKS for L = 50 km:
+     Filter scale: L = 50 km
+     Native std:   5.512320e-04 kg/kg
+     Filtered std: 5.512320e-04 kg/kg
+     Variance reduction: 0.0%
+     ⚠️  WARNING: Variance reduction < 5% (0.0%)
+     Filter may not be removing significant variance
+     ❌ ERROR: Filtered array is identical to native array!
+     Filter scale L = 50 km is too large relative to data resolution
+     STOPPING analysis for this scale
+
+--------------------------------------------------------------------------------
+Processing filter scale: L = 100 km
+--------------------------------------------------------------------------------
+
+   Applying spectral low-pass filter (L = 100 km)...
+       Progress: 500/2192 timesteps...
+       Progress: 1000/2192 timesteps...
+       Progress: 1500/2192 timesteps...
+       Progress: 2000/2192 timesteps...
+   ✅ Filtering complete
+   ⚠️  CRITICAL: Same filter will be applied to ALL surrogates
+   ✅ Dry mask applied to filtered data
+
+   SANITY CHECKS for L = 100 km:
+     Filter scale: L = 100 km
+     Native std:   5.512320e-04 kg/kg
+     Filtered std: 5.512320e-04 kg/kg
+     Variance reduction: 0.0%
+     ⚠️  WARNING: Variance reduction < 5% (0.0%)
+     Filter may not be removing significant variance
+     ❌ ERROR: Filtered array is identical to native array!
+     Filter scale L = 100 km is too large relative to data resolution
+     STOPPING analysis for this scale
+
+--------------------------------------------------------------------------------
+Processing filter scale: L = 150 km
+--------------------------------------------------------------------------------
+
+   Applying spectral low-pass filter (L = 150 km)...
+       Progress: 500/2192 timesteps...
+       Progress: 1000/2192 timesteps...
+       Progress: 1500/2192 timesteps...
+       Progress: 2000/2192 timesteps...
+   ✅ Filtering complete
+   ⚠️  CRITICAL: Same filter will be applied to ALL surrogates
+   ✅ Dry mask applied to filtered data
+
+   SANITY CHECKS for L = 150 km:
+     Filter scale: L = 150 km
+     Native std:   5.512320e-04 kg/kg
+     Filtered std: 5.512320e-04 kg/kg
+     Variance reduction: 0.0%
+     ⚠️  WARNING: Variance reduction < 5% (0.0%)
+     Filter may not be removing significant variance
+     ❌ ERROR: Filtered array is identical to native array!
+     Filter scale L = 150 km is too large relative to data resolution
+     STOPPING analysis for this scale
+
+================================================================================
+FINAL DECISION RULE
+================================================================================
+
+   === NATIVE RESOLUTION ===
+   Number of tests: 4
+   Tests with p < 0.05: 3
+   Evidence Score: 0.75 (3/4)
+
+   Decision (native): Evidence_Score (0.75) >= 0.75
+   → ✅ STRUCTURE DETECTED
+
+   === SCALE-FILTERED RESULTS ===
+
+================================================================================
+VALIDATION COMPLETE
+================================================================================
+
+All outputs saved to: trial_3_outputs/

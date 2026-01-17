@@ -1,0 +1,226 @@
+================================================================================
+ERA5 TRUE MOISTURE INCREMENTS VALIDATION PIPELINE
+================================================================================
+
+Files:
+  Analysis:  era5_q_analysis_wus.nc
+  Background: era5_q_background_wus.nc (TRUE DA background, NOT ensemble mean)
+  Output:    trial_2_outputs/
+
+⚠️  CRITICAL: This uses TRUE DA background field
+   Δq = analysis - background_forecast
+   NOT analysis - ensemble_mean (which suppresses structure)
+================================================================================
+
+================================================================================
+PART A: SANITY CHECKS (HARD GATE)
+================================================================================
+
+[1] File & Variable Validation
+--------------------------------------------------------------------------------
+✅ Both files exist
+✅ Both files opened successfully
+✅ Variable 'q' found in both files
+
+   Analysis dimensions:  ('valid_time', 'pressure_level', 'latitude', 'longitude')
+   Background dimensions: ('valid_time', 'pressure_level', 'latitude', 'longitude')
+   Analysis coordinates: ['number', 'valid_time', 'pressure_level', 'latitude', 'longitude', 'expver']
+   Background coordinates: ['valid_time', 'pressure_level', 'latitude', 'longitude', 'expver']
+
+[2] Coordinate Synchronization
+--------------------------------------------------------------------------------
+✅ Pressure levels identical: [500. 700. 850.] hPa
+✅ Time stamps identical: 2192 timesteps
+   Range: 2019-01-01T00:00:00.000000000 to 2021-12-31T12:00:00.000000000
+✅ Geographic bounds identical:
+   Latitude:  30.0 to 50.0°N
+   Longitude: -125.0 to -100.0°E
+⚠️  Spatial resolution mismatch detected!
+   Analysis grid:  81 × 101
+   Background grid: 41 × 51
+   Regridding background to analysis grid...
+✅ Background regridded to analysis grid: 81 × 101
+
+[3] Physical Plausibility
+--------------------------------------------------------------------------------
+
+   Analysis (q):
+     Mean:  0.002550 kg/kg
+     Std:   0.002265 kg/kg
+     Min:   0.000000 kg/kg
+     Max:   0.019896 kg/kg
+
+   Background (q):
+     Mean:  0.002566 kg/kg
+     Std:   0.002265 kg/kg
+     Min:   0.000000 kg/kg
+     Max:   0.020023 kg/kg
+✅ Mean values within expected range (0.000 - 0.020 kg/kg)
+✅ Units are kg/kg
+
+[4] Forecast-Analysis Relationship
+--------------------------------------------------------------------------------
+
+   Mean absolute difference:  0.000270 kg/kg
+   Mean difference:           -0.000016 kg/kg
+   Percent difference:         10.60%
+✅ Differences are small but non-zero (10.60%)
+
+================================================================================
+✅ PART A: ALL SANITY CHECKS PASSED
+================================================================================
+
+================================================================================
+PART B: COMPUTE TRUE MOISTURE INCREMENTS
+================================================================================
+
+   Δq = analysis - background (TRUE DA increment)
+
+   Statistics of Δq:
+     Mean:  -1.611049e-05 kg/kg
+     Std:   4.714541e-04 kg/kg
+     Min:   -1.015340e-02 kg/kg
+     Max:   1.135390e-02 kg/kg
+✅ Δq magnitude within expected range (1.00e-06 - 1.00e-03 kg/kg)
+
+✅ True moisture increments saved to: trial_2_outputs/true_moisture_increments.nc
+
+   Data shape: (2192, 3, 81, 101)
+   (time, pressure_level, latitude, longitude)
+
+================================================================================
+PART C: PHASE 2 - PROVE IT IS NOT NOISE
+================================================================================
+Using physically appropriate diagnostics (NOT grid-point autocorrelation)
+
+[1] Spatial Recurrence Analysis
+--------------------------------------------------------------------------------
+   Computing frequency maps of |Δq| exceeding high percentiles...
+   Testing against shuffled-time surrogate fields...
+   Generating 50 shuffled-time surrogates (null hypothesis)...
+   This will take a few minutes for robust statistics...
+   ✅ Generated 50 surrogates
+   ✅ Plot saved: trial_2_outputs/spatial_recurrence.png
+
+   Spatial Recurrence Test (Real vs 50 Shuffled Surrogates):
+     850 hPa, 95th percentile:
+       Real max recurrence:           0.2500
+       Shuffled max (mean):          0.2500 ± 0.0000
+       Shuffled max (95th percentile): 0.2500
+       Shuffled max (99th percentile): 0.2500
+       Z-score:                      0.00
+       P-value:                      0.5000
+       ❌ No significant geographic recurrence
+     700 hPa, 95th percentile:
+       Real max recurrence:           0.2130
+       Shuffled max (mean):          0.2130 ± 0.0000
+       Shuffled max (95th percentile): 0.2130
+       Shuffled max (99th percentile): 0.2130
+       Z-score:                      0.00
+       P-value:                      0.5000
+       ❌ No significant geographic recurrence
+     500 hPa, 95th percentile:
+       Real max recurrence:           0.1451
+       Shuffled max (mean):          0.1451 ± 0.0000
+       Shuffled max (95th percentile): 0.1451
+       Shuffled max (99th percentile): 0.1451
+       Z-score:                      1.00
+       P-value:                      0.1587
+       ❌ No significant geographic recurrence
+
+[2] Connected-Component Geometry Analysis
+--------------------------------------------------------------------------------
+   Identifying connected regions and computing geometry...
+   Physics → filaments, Noise → blobs
+   Generating 50 white noise surrogates for geometry comparison...
+
+   Connected-Component Geometry Comparison (Real vs 50 Noise Surrogates):
+     850 hPa:
+       Real mean elongation:           2.28 ± 0.92
+       Noise mean elongation:         2.45 ± 0.97
+       Noise 5th-95th percentile:      [1.27, 4.41]
+       Real components:                92
+       Noise components (total):       380
+       Z-score:                        -0.18
+       P-value:                        0.5698
+       ❌ No significant filamentary structure
+     700 hPa:
+       Real mean elongation:           2.31 ± 0.90
+       Noise mean elongation:         2.50 ± 1.01
+       Noise 5th-95th percentile:      [1.28, 4.55]
+       Real components:                98
+       Noise components (total):       400
+       Z-score:                        -0.19
+       P-value:                        0.5748
+       ❌ No significant filamentary structure
+     500 hPa:
+       Real mean elongation:           2.35 ± 1.23
+       Noise mean elongation:         2.44 ± 0.98
+       Noise 5th-95th percentile:      [1.12, 4.23]
+       Real components:                72
+       Noise components (total):       398
+       Z-score:                        -0.10
+       P-value:                        0.5384
+       ❌ No significant filamentary structure
+   ✅ Plot saved: trial_2_outputs/component_geometry.png
+
+[3] Vertical Coupling Analysis (Primary Signal)
+--------------------------------------------------------------------------------
+   Computing vertical correlations and mapping persistent coupling...
+
+   Vertical Correlations:
+     850-700 hPa: 0.1269 ± 0.1270
+     700-500 hPa: 0.0041 ± 0.0701
+     850-500 hPa: 0.0010 ± 0.0604
+     ✅ 850-700 hPa layers are statistically coupled
+   ✅ Plot saved: trial_2_outputs/vertical_coupling_map.png
+
+[4] Flow-Relative Persistence Analysis
+--------------------------------------------------------------------------------
+   Computing pattern similarity after flow-relative shifting...
+   (This requires wind data - using simplified approach)
+
+   Pattern Correlation (Eulerian frame):
+     Lag 1 (12h): 0.1324
+     Lag 2 (24h): 0.1684
+     Lag 3 (36h): 0.0556
+     Lag 4 (48h): 0.1206
+     Lag 5 (60h): 0.0440
+     ✅ Some pattern persistence detected
+
+[5] Comprehensive Noise Falsification Suite
+--------------------------------------------------------------------------------
+   Generating 50 surrogate datasets and comparing diagnostics...
+   Generating white noise surrogates...
+   ✅ Generated 50 white noise surrogates
+   Generating phase-randomized surrogates...
+   ✅ Generated 50 phase-randomized surrogates
+
+   Noise Falsification Comparison Table (Real vs 50 Surrogates):
+   Diagnostic                          Real Δq              Surrogate (mean±std)      P-value         Significant    
+   --------------------------------------------------------------------------------------------------------------
+   Max recurrence vs White Noise                   0.2500 0.0685±0.0014         0.0000  ✅ YES          
+   Max recurrence vs Phase-Rand                    0.2500 0.3282±0.0829         0.8271  ❌ NO           
+   Max recurrence vs Time-Shuffled                 0.2500 0.2027±0.0435         0.1382  ❌ NO           
+   Vertical corr vs White Noise                    0.1269 -0.0002±0.0011         0.0000  ✅ YES          
+   Vertical corr vs Phase-Rand                     0.1269 -0.0000±0.0012         0.0000  ✅ YES          
+   Mean elongation vs White Noise                    2.28 2.45±0.97         0.5698  ❌ NO           
+
+================================================================================
+FINAL VERDICT
+================================================================================
+❌ Spatial recurrence: No significant geographic hotspots
+❌ Connected-component geometry: No significant filamentary structure
+✅ Vertical coupling: Pressure levels are coupled
+✅ Flow-relative persistence: Pattern persistence detected
+
+   Evidence score: 2/4 tests passed
+
+================================================================================
+❌ FINAL VERDICT: No statistically distinguishable structure detected under physically appropriate diagnostics.
+================================================================================
+
+⚠️  WARNING: Phase 2 validation FAILED.
+   Moisture increments do not show clear structure under physically appropriate diagnostics.
+   Do NOT proceed to machine learning or clustering.
+   Investigate data sources and processing steps.

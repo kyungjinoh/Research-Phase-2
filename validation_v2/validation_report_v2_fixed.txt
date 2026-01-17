@@ -1,0 +1,221 @@
+================================================================================
+ERA5 TRUE MOISTURE INCREMENTS VALIDATION PIPELINE V2
+================================================================================
+
+Files:
+  Analysis:  ../data/era5_q_analysis_wus.nc
+  Background: ../data/era5_q_background_wus.nc (TRUE DA background, NOT ensemble mean)
+  Output:    validation_v2_outputs/
+
+⚠️  CRITICAL: This uses TRUE DA background field
+   Δq = analysis - background_forecast
+   NOT analysis - ensemble_mean (which suppresses structure)
+================================================================================
+
+================================================================================
+PART A: SANITY CHECKS (HARD GATE)
+================================================================================
+
+[1] File & Variable Validation
+--------------------------------------------------------------------------------
+✅ Both files exist
+✅ Both files opened successfully
+✅ Variable 'q' found in both files
+
+   Analysis dimensions:  {'valid_time': 2192, 'pressure_level': 3, 'latitude': 81, 'longitude': 101}
+   Background dimensions: {'valid_time': 2192, 'pressure_level': 3, 'latitude': 41, 'longitude': 51}
+
+[2] Coordinate Synchronization
+--------------------------------------------------------------------------------
+✅ Pressure levels identical: [np.float64(500.0), np.float64(700.0), np.float64(850.0)] hPa
+✅ Time stamps identical: 2192 timesteps
+   Range: 2019-01-01T00:00:00.000000000 to 2021-12-31T12:00:00.000000000
+⚠️  Grid sizes differ - regridding...
+
+[3] Physical Plausibility
+--------------------------------------------------------------------------------
+
+   Analysis (q_a):
+     Mean (mu_q):   0.002550 kg/kg
+     Std (sigma_q): 0.002265 kg/kg
+     Min (q_min):   0.000000 kg/kg
+     Max (q_max):   0.019896 kg/kg
+
+   Background (q_b):
+     Mean (mu_q):   0.002566 kg/kg
+     Std (sigma_q): 0.002265 kg/kg
+     Min (q_min):   0.000000 kg/kg
+     Max (q_max):   0.020023 kg/kg
+✅ Mean values within expected range (0.0001 - 0.020 kg/kg)
+
+[4] Forecast-Analysis Relationship
+--------------------------------------------------------------------------------
+
+   Mean absolute difference (MAD):  0.000270 kg/kg
+   Mean signed difference (Bias):   -0.000016 kg/kg
+   Percent difference:              10.53%
+✅ Differences are small but non-zero
+
+================================================================================
+✅ PART A: ALL SANITY CHECKS PASSED
+================================================================================
+
+================================================================================
+PART B: COMPUTE TRUE MOISTURE INCREMENTS
+================================================================================
+
+   Computing: Δq(t,p,y,x) = q_a(t,p,y,x) - q_b(t,p,y,x)
+
+   Statistics of Δq:
+     Mean (mu_Δq):     -1.611049e-05 kg/kg
+     Std (sigma_Δq):   4.714541e-04 kg/kg
+     Min (Δq_min):     -1.015340e-02 kg/kg
+     Max (Δq_max):     1.135390e-02 kg/kg
+✅ Δq magnitude within expected range (1.00e-06 - 1.00e-03 kg/kg)
+
+✅ True moisture increments saved to: validation_v2_outputs/true_moisture_increments.nc
+
+================================================================================
+PART C: PHASE 2 - PROVE IT IS NOT NOISE
+================================================================================
+
+[C1] Spatial Recurrence Analysis
+--------------------------------------------------------------------------------
+   FIX: Computing threshold INDIVIDUALLY for each surrogate
+   (Previous bug: fixed threshold caused Real R_max = Surrogate mean)
+
+   Computing recurrence for REAL data...
+     850 hPa: threshold = 1.311510e-03 kg/kg, R_max = 0.2500
+     700 hPa: threshold = 1.003208e-03 kg/kg, R_max = 0.2130
+     500 hPa: threshold = 4.718705e-04 kg/kg, R_max = 0.1451
+
+   Generating 300 shuffled-time surrogates...
+   ⚠️  CRITICAL FIX: Computing threshold separately for EACH surrogate
+     Progress: 50/300...
+     Progress: 100/300...
+     Progress: 150/300...
+     Progress: 200/300...
+     Progress: 250/300...
+     Progress: 300/300...
+   ✅ Generated 300 surrogates
+
+   Spatial Recurrence Test Results:
+     850 hPa:
+       Real R_max:           0.2500
+       Surrogate mean:      0.2500 ± 0.0000
+       Z-score:              0.00
+       P-value (empirical):  1.0000
+       ❌ No significant geographic recurrence
+     700 hPa:
+       Real R_max:           0.2130
+       Surrogate mean:      0.2130 ± 0.0000
+       Z-score:              1.00
+       P-value (empirical):  1.0000
+       ❌ No significant geographic recurrence
+     500 hPa:
+       Real R_max:           0.1451
+       Surrogate mean:      0.1451 ± 0.0000
+       Z-score:              1.00
+       P-value (empirical):  1.0000
+       ❌ No significant geographic recurrence
+
+   ✅ Plot saved: validation_v2_outputs/spatial_recurrence.png
+
+[C2] Connected-Component Geometry Analysis
+--------------------------------------------------------------------------------
+   FIX: Using spatially-correlated surrogates (preserve power spectrum)
+   FIX: Computing threshold separately for each surrogate
+
+   Analyzing REAL data geometry...
+
+   Generating 300 spatially-correlated surrogates...
+   ⚠️  CRITICAL FIX: Preserving spatial autocorrelation via power spectrum
+   ⚠️  CRITICAL FIX: Computing threshold separately for EACH surrogate
+     Progress: 50/300...
+     Progress: 100/300...
+     Progress: 150/300...
+     Progress: 200/300...
+     Progress: 250/300...
+     Progress: 300/300...
+   ✅ Generated 300 spatially-correlated surrogates
+
+   Connected-Component Geometry Test Results:
+     850 hPa:
+       Real mean elongation:    2.29
+       Surrogate mean elongation: 2.15 ± 0.85
+       Real mean cluster size:  23.1
+       Surrogate mean size:     12.7 ± 11.7
+       Z-score:                 0.16
+       P-value (empirical):     0.3321
+       ❌ No significant filamentary structure
+     700 hPa:
+       Real mean elongation:    2.34
+       Surrogate mean elongation: 2.12 ± 0.82
+       Real mean cluster size:  22.4
+       Surrogate mean size:     12.7 ± 14.4
+       Z-score:                 0.27
+       P-value (empirical):     0.3012
+       ❌ No significant filamentary structure
+     500 hPa:
+       Real mean elongation:    2.35
+       Surrogate mean elongation: 2.15 ± 0.87
+       Real mean cluster size:  31.5
+       Surrogate mean size:     14.0 ± 12.5
+       Z-score:                 0.23
+       P-value (empirical):     0.3107
+       ❌ No significant filamentary structure
+
+   ✅ Plot saved: validation_v2_outputs/component_geometry.png
+
+[C3] Vertical Coupling Analysis (PRIMARY SIGNAL)
+--------------------------------------------------------------------------------
+     850-700 hPa: rho = 0.1859, p-value = 0.0000
+       ✅ Statistically significant vertical coupling
+     700-500 hPa: rho = 0.0128, p-value = 0.0000
+       ✅ Statistically significant vertical coupling
+
+[C4] Temporal Persistence Analysis (Eulerian)
+--------------------------------------------------------------------------------
+     850 hPa, lag-1: C(1) = 0.1407, p-value = 0.0000
+       ✅ Significant temporal persistence
+     700 hPa, lag-1: C(1) = 0.0753, p-value = 0.0000
+       ✅ Significant temporal persistence
+     500 hPa, lag-1: C(1) = 0.0311, p-value = 0.0000
+       ✅ Significant temporal persistence
+
+[C5] Comprehensive Noise Falsification Suite
+--------------------------------------------------------------------------------
+   Summary of all tests with empirical p-values:
+   Test                           P-value         Significant    
+   ------------------------------------------------------------
+   spatial_recurrence                    1.0000  ❌ NO           
+   geometry                              0.3012  ❌ NO           
+   vertical_coupling                     0.0000  ✅ YES          
+   temporal_persistence                  0.0000  ✅ YES          
+
+================================================================================
+FINAL DECISION RULE
+================================================================================
+
+   Number of tests: 4
+   Tests with p < 0.05: 2
+   Evidence Score: 0.50 (2/4)
+
+   Decision: Evidence_Score (0.50) < 0.75
+   → ❌ NO STATISTICALLY DISTINGUISHABLE STRUCTURE
+
+================================================================================
+❌ FINAL VERDICT: ❌ NO STATISTICALLY DISTINGUISHABLE STRUCTURE
+================================================================================
+
+PHYSICAL INTERPRETATION:
+--------------------------------------------------------------------------------
+Vertical coupling without spatial recurrence implies
+data assimilation column-adjustment noise rather than
+coherent mesoscale moisture structures.
+
+================================================================================
+VALIDATION COMPLETE
+================================================================================
+
+All outputs saved to: validation_v2_outputs/

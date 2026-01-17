@@ -1,0 +1,38 @@
+# Large NetCDF data files (too large for git)
+*.nc
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Environment variables
+.env
+.cdsapirc
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Output directories (contain large files)
+validation_v2/trial_3_outputs/*.nc
+validation_v2/validation_v2_outputs/*.nc
+validation_2016_2018_outputs/*.nc
+enhanced_increments_outputs/*.nc
+
+# Keep PNG outputs but not large NetCDF files
+!validation_v2/trial_3_outputs/*.png
+!validation_v2/validation_v2_outputs/*.png
+
+# Large binary outputs
+*.nc
+!**/__pycache__/
